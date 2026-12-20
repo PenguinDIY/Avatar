@@ -1,0 +1,91 @@
+{
+  "name": "Natori",
+  "title": "Natori",
+  "version": "0.1.0",
+  "model": {
+    "url": "/models/Natori/Natori.model3.json",
+    "zoom": 1.0
+  },
+  "defaultExpression": "Normal",
+  "idleMotionGroup": "Idle",
+  "actions": [
+    {
+      "name": "smile",
+      "type": "expression",
+      "target": "Smile",
+      "description": "露出温和的微笑"
+    },
+    {
+      "name": "sad",
+      "type": "expression",
+      "target": "Sad",
+      "description": "露出难过的神情"
+    },
+    {
+      "name": "angry",
+      "type": "expression",
+      "target": "Angry",
+      "description": "看起来有点生气"
+    },
+    {
+      "name": "surprised",
+      "type": "expression",
+      "target": "Surprised",
+      "description": "露出惊讶的神情"
+    },
+    {
+      "name": "shy",
+      "type": "expression",
+      "target": "Blushing",
+      "description": "害羞地脸红"
+    },
+    {
+      "name": "neutral",
+      "type": "expression",
+      "target": "Normal",
+      "description": "恢复平静自然的表情"
+    },
+    {
+      "name": "wave",
+      "type": "motion",
+      "target": "TapBody",
+      "index": 0,
+      "description": "抬手挥手打招呼"
+    },
+    {
+      "name": "nod",
+      "type": "motion",
+      "target": "TapBody",
+      "index": 1,
+      "description": "轻轻点头回应"
+    },
+    {
+      "name": "bow",
+      "type": "motion",
+      "target": "TapBody",
+      "index": 2,
+      "description": "礼貌地欠身"
+    },
+    {
+      "name": "bye",
+      "type": "motion",
+      "target": "TapBody",
+      "index": 3,
+      "waveCss": true,
+      "description": "挥手告别"
+    }
+  ],
+  "enter": {
+    "peekMs": 700,
+    "enterMs": 950,
+    "peekShift": 0.5,
+    "peekClipBottom": 55
+  },
+  "leave": {
+    "action": "bye",
+    "slideMs": 950
+  },
+  "speech": {
+    "bubble": true
+  }
+}

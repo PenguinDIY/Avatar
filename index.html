@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avatar</title>
+  <script src="/core/live2dcubismcore.min.js"></script>
+  <script type="module" src="/src/client/main.ts"></script>
+</head>
+<body class="mode-embed">
+  <!-- The stage is an overlay: when embedded in SoulMate it is transparent and
+       pointer-events: none, so the surrounding page stays fully interactive. -->
+  <div id="stage" class="stage" data-phase="hidden">
+    <div id="avatar-body" class="avatar-body">
+      <canvas id="avatar-canvas" aria-label="虚拟形象"></canvas>
+    </div>
+    <div id="speech-bubble" class="speech-bubble" role="status" aria-live="polite">
+      <span id="speech-bubble-text"></span>
+    </div>
+  </div>
+
+  <aside id="debug-panel" class="debug-panel" aria-label="Avatar 调试面板">
+    <div class="debug-kicker">AVATAR KERNEL</div>
+    <div id="debug-status" class="debug-status">loading…</div>
+    <div class="debug-actions">
+      <button type="button" data-debug-action="enter">探出头</button>
+      <button type="button" data-debug-action="wave">挥手</button>
+      <button type="button" data-debug-action="leave">退场</button>
+    </div>
+  </aside>
+</body>
+</html>

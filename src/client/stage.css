@@ -1,0 +1,190 @@
+:root {
+  color-scheme: light;
+  --avatar-font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--avatar-font);
+}
+
+body.mode-standalone {
+  background:
+    radial-gradient(circle at 70% 25%, rgba(125, 211, 252, 0.28), transparent 38%),
+    radial-gradient(circle at 25% 85%, rgba(244, 114, 182, 0.22), transparent 42%),
+    linear-gradient(145deg, #0f172a 0%, #111827 48%, #020617 100%);
+}
+
+/* Full-viewport transparent overlay used inside SoulMate. */
+.mode-embed .stage {
+  width: min(46vw, 460px);
+  height: min(82vh, 720px);
+}
+
+.stage {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: min(58vw, 560px);
+  height: min(88vh, 820px);
+  visibility: hidden;
+  transform: translateX(110%);
+  pointer-events: none;
+  user-select: none;
+  z-index: 2147483000;
+  will-change: transform;
+}
+
+.mode-standalone .stage {
+  right: 3vw;
+}
+
+.avatar-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 96%;
+}
+
+.avatar-body.is-waving {
+  animation: avatar-wave 1.35s ease-in-out;
+}
+
+@keyframes avatar-wave {
+  0% { transform: rotate(0deg) translateY(0); }
+  22% { transform: rotate(2.6deg) translateY(-4px); }
+  45% { transform: rotate(-2.4deg) translateY(0); }
+  68% { transform: rotate(2deg) translateY(-2px); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+
+#avatar-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: transparent;
+}
+
+.speech-bubble {
+  position: absolute;
+  right: 71%;
+  top: 5%;
+  width: max-content;
+  max-width: min(52vw, 320px);
+  padding: 13px 17px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  border-radius: 20px 20px 6px 20px;
+  background: rgba(255, 255, 255, 0.93);
+  color: #1b1b25;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px) scale(0.98);
+  transition: opacity 0.18s ease, transform 0.22s ease, visibility 0.18s linear;
+  pointer-events: none;
+}
+
+.speech-bubble.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+#speech-bubble-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  word-break: break-word;
+}
+
+.debug-panel {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  z-index: 2147483001;
+  display: none;
+  width: min(360px, calc(100vw - 48px));
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 13px;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.mode-standalone .debug-panel {
+  display: block;
+}
+
+.mode-embed .debug-panel {
+  display: none !important;
+}
+
+.debug-kicker {
+  margin-bottom: 6px;
+  color: #7dd3fc;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.debug-status {
+  color: #cbd5e1;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.debug-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.debug-actions button {
+  appearance: none;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 10px;
+  padding: 7px 12px;
+  background: rgba(125, 211, 252, 0.12);
+  color: #e0f2fe;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.debug-actions button:hover {
+  background: rgba(125, 211, 252, 0.22);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+@media (max-width: 760px) {
+  .speech-bubble {
+    display: none;
+  }
+
+  .mode-embed .stage {
+    width: min(70vw, 360px);
+    height: min(78vh, 560px);
+  }
+}
