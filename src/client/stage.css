@@ -25,7 +25,7 @@ body.mode-standalone {
     linear-gradient(145deg, #0f172a 0%, #111827 48%, #020617 100%);
 }
 
-/* Full-viewport transparent overlay used inside SoulMate. */
+/* Full-viewport transparent overlay used by embed mode (?embed=1). */
 .mode-embed .stage {
   width: min(46vw, 460px);
   height: min(82vh, 720px);
