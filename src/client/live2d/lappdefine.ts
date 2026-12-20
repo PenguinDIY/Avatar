@@ -34,7 +34,7 @@ export const BackImageName = 'back_class_normal.png';
 export const GearImageName = 'icon_gear.png';
 export const PowerImageName = 'CloseNormal.png';
 
-export const ModelDir: string[] = ['Natori'];
+export const ModelDir: string[] = ['Haru'];
 export const ModelDirSize: number = ModelDir.length;
 
 export const MotionGroupIdle = 'Idle';

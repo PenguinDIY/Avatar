@@ -27,14 +27,14 @@ pnpm start            # 等价于 node src/server.js，默认 127.0.0.1:50030
 | 字段 | 作用 |
 | --- | --- |
 | `name` / `title` | 模型名与展示标题 |
-| `model.url` | 模型 `model3.json` 地址（默认 `/models/Natori/Natori.model3.json`） |
+| `model.url` | 模型 `model3.json` 地址（默认 `/models/Haru/Haru.model3.json`） |
 | `defaultExpression` / `idleMotionGroup` | 默认表情 / 待机动作组 |
 | `actions` | 对外暴露的动作能力：`name`、`type`（`expression`/`motion`）、`target`（模型内名称或动作组）、`index`、`description` |
 | `enter` | 探出头/进入动画参数：`peekMs`、`enterMs`、`peekShift`（0.2–0.95）、`peekClipBottom`（0–90，裁切后只露上半部分的百分比） |
 | `leave` | 离场：`action`（告别动作名，默认 `bye`）、`slideMs` |
 | `speech` | `bubble`（是否显示对话气泡） |
 
-内置 Natori 模型示例动作：表情 `smile/sad/angry/surprised/shy/neutral`，动作 `wave/nod/bow/bye`。要更换模型，把模型文件放进 `public/models/`，更新 `avatar.config.json` 后执行 `pnpm build`（或直接放进 `dist/models/` 并重启内核）。
+内置 Haru 模型示例动作：表情 `smile/sad/angry/surprised/shy/neutral`（对应 Haru 的 `F05/F08/F03/F06/F07/F01`），动作 `wave/nod/bow/bye`（`TapBody` 0–3）。要更换模型，把模型文件放进 `public/models/`，更新 `avatar.config.json` 后执行 `pnpm build`（或直接放进 `dist/models/` 并重启内核）。
 
 ## HTTP API
 
@@ -111,6 +111,7 @@ pnpm test             # node --test，9 项
 本仓库自有代码以 MIT 发布，见 [LICENSE](LICENSE)。**但下列第三方组件不适用 MIT**：
 
 - Live2D Cubism Core（`public/core/live2dcubismcore.min.js`）适用 [Live2D Proprietary Software License](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html)；
-- Cubism Web Framework 源码（`src/client/live2d/framework/`）与 Cubism Web Samples 的示例模型（`public/models/Natori/`）属于 Live2D Cubism Components，适用 Live2D Open Software License / Cubism SDK Release License。
+- Cubism Web Framework 源码（`src/client/live2d/framework/`）属于 Live2D Cubism Components，适用 Live2D Open Software License / Cubism SDK Release License。
+- 示例模型 Haru（`public/models/Haru/`）是 Live2D 官方原创角色样本，适用 [Live2D Free Material License Agreement](https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html) 与 [Terms of Use for Live2D Cubism Sample Data](https://www.live2d.com/en/learn/sample/model-terms/)；个人用户及年营收低于 1000 万日元的小规模事业者可免费商用，更大规模企业需另行确认许可。使用时应保留 Live2D 的样本数据版权声明。
 
 相关许可证原文放在 `third_party/live2d/`。商业使用前请自行确认 Live2D 的许可条款。
