@@ -124,6 +124,36 @@ function fakeHost() {
   return child;
 }
 
+test('startup standby loads the desktop offstage and only an explicit enter reveals it', async t => {
+  const { kernel, server, base } = await startServer(t);
+  const screen = fakeResponse();
+  const host = fakeHost();
+  const select = (mode, standby) => fetch(`${base}/api/display`, {
+    method: 'POST', headers: { 'X-Avatar-Control': '1' }, body: JSON.stringify({ mode, standby }),
+  });
+  server.desktop.launch = (_, id, standby) => {
+    assert.equal(standby, true);
+    kernel.connect(id, screen);
+    kernel.ready(id, { mode: 'desktop', phase: 'hidden', visible: false });
+    queueMicrotask(() => host.emit('message', 'ready'));
+    return host;
+  };
+  assert.equal((await select('desktop', 'true')).status, 400);
+  assert.equal((await select('desktop', true)).status, 200);
+  assert.equal(kernel.health().desktop_ready, true);
+  assert.equal(kernel.health().visible, false);
+  assert.doesNotMatch(screen.writes.join(''), /event: command/);
+  const { id } = await kernel.command({ type: 'enter' });
+  assert.equal(screen.writes.filter(data => data.includes('event: command')).length, 1);
+  kernel.acknowledge(kernel.primaryClientId, { id, ok: true, visible: true });
+  assert.equal(kernel.health().visible, true);
+  assert.equal((await select('desktop', true)).status, 200);
+  assert.equal(kernel.health().visible, false);
+  assert.match(screen.writes.at(-1), /event: standby/);
+  assert.equal((await select('desktop', false)).status, 200);
+  assert.match(screen.writes.at(-1), /"type":"enter"/);
+});
+
 test('switches exclusively after desktop readiness, reuses the host and restores Web', async t => {
   const { kernel, server } = await startServer(t);
   const browser = fakeResponse();

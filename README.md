@@ -94,7 +94,7 @@ pnpm desktop           # 同时启动内核与桌面窗口，替代 pnpm start
 SoulMate 的 `avatar` 模块默认指向 `http://127.0.0.1:50030`：
 
 - SoulMate 面板不内嵌 Avatar；保存的 `modules.avatar.display_mode` 默认为 `web`。`--open` 启动时按偏好打开网页或桌面窗口。没有就绪显示端时按原有语音策略回退。
-- 启动服务时，若独立渲染页已就绪，SoulMate 下发 `enter`，等待进入动画确认后再发送 `speak`（携带启动条件语句的音频和文本）。
+- 启用启动欢迎语与形象动作时，SoulMate 调用 `/api/display` 并附带 `standby: true`，让空闲显示端隐藏待命、不自动入场。新建显示端通过 `?standby=1` 在屏幕外加载并报告就绪。欢迎语首段合成后，SoulMate 下发非强制 `enter`，等待入场确认后再发送 `speak`；手动切换显示模式时仍正常显示。
 - 退出服务时，若独立渲染页已就绪，SoulMate 下发 `leave`，等待告别与走出动画确认（`ack`）后才继续关闭。
 - 对话时 SoulMate 把 `/api/capabilities` 里的动作列表和 TTS 音色传给 Animus；Animus 回复中的 `<avatar>` 控制块会被剥离并解析成 `speech`（含可选 `voice`/`speed`）与 `actions`，再随 `speak` 指令调用这里的 `/api/command`。
 

@@ -127,6 +127,19 @@ export class AvatarKernel {
     this._dispatch();
   }
 
+  // Reused renderers are already loaded. Park them without playing a leave
+  // animation or queuing an enter before the controller has audio ready.
+  parkDisplay() {
+    if (this.inflight.size || this.queue.length) return false;
+    this.presentation = { phase: 'hidden', visible: false };
+    for (const client of this._readyClients()) {
+      client.phase = 'hidden';
+      client.visible = false;
+      this._write(client, 'standby', {});
+    }
+    return true;
+  }
+
   _publicState() {
     const ready = this._readyClients();
     return {

@@ -105,7 +105,15 @@ export class AvatarApp {
     await this.renderer.load(this.config.model.url);
     if (this.config.defaultExpression) this.renderer.setExpression(this.config.defaultExpression);
     this.modelReady = true;
-    if (!this.embed) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('standby') === '1') {
+      // Load and acknowledge readiness offstage. A later enter owns the reveal.
+      this._applyHiddenInstant();
+      if (!this.desktopId) {
+        url.searchParams.delete('standby');
+        history.replaceState(history.state, '', url);
+      }
+    } else if (!this.embed) {
       this._applyVisibleInstant();
     }
     this._connect();
@@ -125,6 +133,12 @@ export class AvatarApp {
     });
     source.addEventListener('state', (event) => {
       this._handleHello(event as MessageEvent);
+    });
+    source.addEventListener('standby', () => {
+      if (this.processing || this.queue.length) return;
+      this._applyHiddenInstant();
+      this._report();
+      this._syncDebugStatus();
     });
     source.addEventListener('command', (event) => {
       this._handleCommand(event as MessageEvent);

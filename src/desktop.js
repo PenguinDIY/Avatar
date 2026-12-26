@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './config.js';
 
-function launchDesktop(address, id) {
+function launchDesktop(address, id, standby) {
   // Requiring electron can synchronously download a missing binary. Never do
   // that on an HTTP request: installation is an explicit, separate step.
   const pkg = path.join(ROOT, 'node_modules', 'electron');
@@ -14,7 +14,7 @@ function launchDesktop(address, id) {
     throw new Error('桌面运行时未安装，请在 Avatar 目录执行 pnpm install 和 pnpm desktop:install');
   }
   const host = address.family === 'IPv6' ? '[::1]' : '127.0.0.1';
-  const url = `http://${host}:${address.port}/?desktop=${id}`;
+  const url = `http://${host}:${address.port}/?desktop=${id}${standby ? '&standby=1' : ''}`;
   const env = { ...process.env, AVATAR_DESKTOP_URL: url };
   delete env.ELECTRON_RUN_AS_NODE;
   return spawn(exe, [path.join(ROOT, 'desktop', 'main.cjs')], {
@@ -34,7 +34,7 @@ export class DesktopController {
     this.pending = null;
   }
 
-  async select(mode, address) {
+  async select(mode, address, standby = false) {
     if (this.pending) {
       if (mode === 'desktop') return this.pending;
       throw conflict('桌面形象正在启动，请稍后再切换');
@@ -49,7 +49,7 @@ export class DesktopController {
     }
     if (this.child) this.stop();
     const id = randomUUID();
-    const child = this.launch(address, id);
+    const child = this.launch(address, id, standby);
     this.child = child;
     child.once('exit', () => {
       if (child !== this.child) return;

@@ -148,9 +148,15 @@ export function createAvatarServer({ kernel, distDir = path.join(ROOT, 'dist') }
           throw new HttpError(403, '仅允许本机控制端切换显示模式');
         }
         if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
-        const { mode } = await readJson(req, 1024);
+        const { mode, standby = false } = await readJson(req, 1024);
         if (!['web', 'desktop'].includes(mode)) throw new HttpError(400, 'mode must be web or desktop');
-        await desktop.select(mode, server.address());
+        if (typeof standby !== 'boolean') throw new HttpError(400, 'standby must be boolean');
+        await desktop.select(mode, server.address(), standby);
+        if (standby) {
+          if (!kernel.parkDisplay()) throw new HttpError(409, '形象正在执行指令，无法待命');
+          json(res, 200, { ok: true, standby: true, ...kernel.displayStatus() });
+          return;
+        }
         // A renderer can still be connected after a leave command. Choosing
         // its mode again should bring it back, not merely report readiness.
         if (kernel.primaryClientId && !kernel.presentation.visible && !kernel.inflight.size) {
