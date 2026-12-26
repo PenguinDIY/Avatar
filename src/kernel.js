@@ -76,6 +76,7 @@ export class AvatarKernel {
     this._nextSequence = 1;
     this._nextAudioId = 1;
     this.primaryClientId = null;
+    this.desktopClientId = null;
     this.presentation = { phase: 'hidden', visible: false };
     this.instanceId = randomUUID();
     this.startedAt = Date.now();
@@ -102,7 +103,28 @@ export class AvatarKernel {
   }
 
   _readyClients() {
-    return [...this.clients.values()].filter((client) => client.ready);
+    return [...this.clients.values()].filter((client) => client.ready && (
+      this.desktopClientId ? client.id === this.desktopClientId : client.mode !== 'desktop'
+    ));
+  }
+
+  displayStatus() {
+    return {
+      display_mode: this.desktopClientId ? 'desktop' : 'web',
+      desktop_ready: Boolean(this.clients.get(this.desktopClientId)?.ready),
+      web_ready: [...this.clients.values()].filter(c => c.ready && c.mode !== 'desktop').length,
+    };
+  }
+
+  // The desktop host registers as a standby renderer. Only promote it after
+  // model load; a failed launch must not interrupt the existing browser.
+  selectDisplay(desktopId) {
+    this.desktopClientId = desktopId;
+    const primary = this._choosePrimary();
+    this.presentation = { phase: primary?.phase || 'hidden', visible: primary?.visible || false };
+    const status = this.displayStatus();
+    for (const client of this.clients.values()) this._write(client, 'display', status);
+    this._dispatch();
   }
 
   _publicState() {
@@ -110,6 +132,7 @@ export class AvatarKernel {
     return {
       phase: this.presentation.phase,
       visible: this.presentation.visible,
+      ...this.displayStatus(),
       clients: this.clients.size,
       ready_clients: ready.length,
       primary_client: this.primaryClientId,
@@ -126,6 +149,7 @@ export class AvatarKernel {
       name: this.name,
       version: this.version,
       model: this.config.name || '',
+      ...this.displayStatus(),
       clients: this.clients.size,
       ready_clients: ready,
       phase: this.presentation.phase,
@@ -184,11 +208,11 @@ export class AvatarKernel {
     if (!client) return false;
     client.ready = true;
     client.lastSeenAt = Date.now();
-    if (payload.mode === 'embed' || payload.mode === 'standalone') client.mode = payload.mode;
+    if (['desktop', 'embed', 'standalone'].includes(payload.mode)) client.mode = payload.mode;
     if (typeof payload.phase === 'string') client.phase = payload.phase;
     if (typeof payload.visible === 'boolean') client.visible = payload.visible;
-    this._applyClientState(client, payload, true);
     this._choosePrimary();
+    this._applyClientState(client, payload);
     this._dispatch();
     this._write(client, 'state', this._publicState());
     return true;
@@ -201,18 +225,12 @@ export class AvatarKernel {
     client.lastSeenAt = Date.now();
     if (typeof payload.phase === 'string') client.phase = payload.phase;
     if (typeof payload.visible === 'boolean') client.visible = payload.visible;
-    this._applyClientState(client, payload, false);
+    this._applyClientState(client, payload);
     return true;
   }
 
-  _applyClientState(client, payload, force) {
-    const hasEmbed = [...this.clients.values()].some((item) => item.mode === 'embed');
-    if (!force && client.mode === 'standalone' && hasEmbed) return;
-    if (client.mode === 'standalone' && hasEmbed) return;
-    if (client.id !== this.primaryClientId && this.primaryClientId) {
-      // Do not let a secondary tab overwrite the primary presentation.
-      if (this.clients.get(this.primaryClientId)?.ready) return;
-    }
+  _applyClientState(client, payload) {
+    if (client.id !== this.primaryClientId) return;
     if (typeof payload.phase === 'string') this.presentation.phase = payload.phase;
     if (typeof payload.visible === 'boolean') this.presentation.visible = payload.visible;
   }
@@ -247,7 +265,7 @@ export class AvatarKernel {
     } else if (record.type === 'stop' && message.ok !== false) {
       client.phase = message.phase || (client.visible ? 'idle' : 'hidden');
     }
-    this._applyClientState(client, { phase: client.phase, visible: client.visible }, false);
+    this._applyClientState(client, client);
   }
 
   _choosePrimary() {
@@ -257,7 +275,7 @@ export class AvatarKernel {
       return null;
     }
     const current = this.primaryClientId ? this.clients.get(this.primaryClientId) : null;
-    if (current && current.ready) {
+    if (ready.includes(current)) {
       const hasEmbed = ready.some((client) => client.mode === 'embed');
       if (current.mode === 'embed' || !hasEmbed) return current;
     }

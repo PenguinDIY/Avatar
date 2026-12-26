@@ -12,9 +12,12 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node src/server.js",
+    "desktop": "node src/server.js --desktop",
+    "desktop:install": "install-electron",
     "test": "node --test"
   },
   "devDependencies": {
+    "electron": "45.8.2",
     "typescript": "^5.9.3",
     "vite": "^8.4.4"
   }

@@ -83,7 +83,10 @@ export class AvatarApp {
   private instanceId = '';
   private disposed = false;
 
-  constructor(dom: AvatarDom, config: AvatarConfig, options: { embed: boolean }) {
+  private readonly desktopId: string | null;
+
+  constructor(dom: AvatarDom, config: AvatarConfig, options: { embed: boolean; desktopId: string | null }) {
+    this.desktopId = options.desktopId;
     this.dom = dom;
     this.config = config;
     this.embed = options.embed;
@@ -110,11 +113,14 @@ export class AvatarApp {
   }
 
   private _connect(): void {
-    this.clientId = newClientId();
+    this.clientId = this.desktopId || newClientId();
     const source = new EventSource(`/api/stream?client=${encodeURIComponent(this.clientId)}`);
     this.source = source;
 
     source.addEventListener('hello', (event) => {
+      this._handleHello(event as MessageEvent);
+    });
+    source.addEventListener('display', (event) => {
       this._handleHello(event as MessageEvent);
     });
     source.addEventListener('state', (event) => {
@@ -152,6 +158,11 @@ export class AvatarApp {
       this.inProgress.clear();
     }
     const state = payload.state || {};
+    if (!this.desktopId) {
+      const paused = (state.display_mode || payload.display_mode) === 'desktop';
+      document.body.classList.toggle('desktop-active', paused);
+      this.renderer?.setPaused(paused);
+    }
     // On first connect the kernel may have persisted a visible state (e.g. the
     // panel was refreshed after the avatar entered). Do not replay the peek
     // animation in that case: snap to the last known presentation.
@@ -661,13 +672,14 @@ export class AvatarApp {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           client: this.clientId,
-          mode: this.embed ? 'embed' : 'standalone',
+          mode: this.desktopId ? 'desktop' : this.embed ? 'embed' : 'standalone',
           phase: this.phase,
           visible: this.visible,
         }),
       });
       if (response.ok) {
         this.readyAck = true;
+        window.avatarDesktop?.loaded();
         if (this.readyRetryTimer) {
           clearTimeout(this.readyRetryTimer);
           this.readyRetryTimer = null;

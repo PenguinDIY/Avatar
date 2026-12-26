@@ -106,11 +106,17 @@ export class AvatarLive2D {
     this._model?.stopLipSync();
   }
 
+  private _paused = false;
+
+  public setPaused(paused: boolean): void {
+    this._paused = paused;
+  }
+
   private _run(): void {
     const loop = (): void => {
       if (this._disposed) return;
       LAppPal.updateTime();
-      this._render();
+      if (!this._paused) this._render();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

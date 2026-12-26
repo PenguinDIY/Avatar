@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
 
 import { AvatarKernel } from '../src/kernel.js';
 import { createAvatarServer } from '../src/server.js';
@@ -96,6 +97,91 @@ async function startServer(t) {
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return { kernel, server, base: `http://127.0.0.1:${server.address().port}` };
 }
+
+test('display control requires an explicit local non-browser request and a valid mode', async t => {
+  const { base } = await startServer(t);
+  const post = (mode, headers) => fetch(`${base}/api/display`, {
+    method: 'POST', headers, body: JSON.stringify({ mode }),
+  });
+  const control = { 'X-Avatar-Control': '1' };
+  assert.equal((await post('desktop', {})).status, 403);
+  assert.equal((await post('desktop', { ...control, Origin: 'https://example.org' })).status, 403);
+  assert.equal((await post('invalid', control)).status, 400);
+  assert.deepEqual(await (await post('web', control)).json(), {
+    ok: true, web_ready: 0, display_mode: 'web', desktop_ready: false,
+  });
+});
+
+function fakeHost() {
+  const child = new EventEmitter();
+  child.connected = true;
+  child.send = message => assert.equal(message, 'show');
+  child.disconnect = () => {
+    child.connected = false;
+    child.exitCode = 0;
+    child.emit('exit', 0);
+  };
+  return child;
+}
+
+test('switches exclusively after desktop readiness, reuses the host and restores Web', async t => {
+  const { kernel, server } = await startServer(t);
+  const browser = fakeResponse();
+  kernel.connect('web', browser);
+  kernel.ready('web', { mode: 'standalone', phase: 'idle', visible: true });
+  const host = fakeHost();
+  const screen = fakeResponse();
+  let starts = 0;
+  server.desktop.launch = (_, id) => {
+    starts++;
+    kernel.connect(id, screen);
+    kernel.ready(id, { mode: 'desktop', phase: 'idle', visible: true });
+    return host;
+  };
+  const first = server.desktop.select('desktop');
+  const second = server.desktop.select('desktop');
+  assert.equal(kernel.state().primary_client, 'web');
+  host.emit('message', 'ready');
+  await Promise.all([first, second]);
+  await server.desktop.select('desktop');
+  assert.equal(starts, 1);
+  assert.equal(kernel.health().ready_clients, 1);
+  assert.equal(kernel.health().web_ready, 1);
+  assert.match(browser.writes.join(''), /event: display\ndata: .*"display_mode":"desktop"/);
+  const { id } = await kernel.command({ type: 'speak', text: 'hello' });
+  assert.match(screen.writes.join(''), /event: command/);
+  assert.doesNotMatch(browser.writes.join(''), /event: command/);
+  await assert.rejects(server.desktop.select('web'), { status: 409 });
+  kernel.acknowledge(kernel.primaryClientId, { id, ok: true });
+  await server.desktop.select('web');
+  assert.equal(host.connected, false);
+  assert.equal(kernel.state().primary_client, 'web');
+  await kernel.command({ type: 'ping' });
+  assert.match(browser.writes.join(''), /event: command/);
+});
+
+test('desktop startup failure or tray exit leaves the browser usable', async t => {
+  const { kernel, server } = await startServer(t);
+  kernel.connect('web', fakeResponse());
+  kernel.ready('web', { mode: 'standalone' });
+  let host;
+  server.desktop.launch = (_, id) => {
+    kernel.connect(id, fakeResponse());
+    kernel.ready(id, { mode: 'desktop' });
+    host = fakeHost();
+    return host;
+  };
+  const failed = server.desktop.select('desktop');
+  host.emit('message', { error: 'WebGL unavailable' });
+  await assert.rejects(failed, /WebGL unavailable/);
+  assert.equal(kernel.state().primary_client, 'web');
+  const pending = server.desktop.select('desktop');
+  host.emit('message', 'ready');
+  await pending;
+  host.disconnect();
+  assert.equal(kernel.health().display_mode, 'web');
+  assert.equal(kernel.state().primary_client, 'web');
+});
 
 test('capabilities describe the model actions', () => {
   const kernel = new AvatarKernel({ config: CONFIG });

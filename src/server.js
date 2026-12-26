@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import http from 'node:http';
 import { AvatarKernel, createAudioKernelHandler } from './kernel.js';
 import { ROOT, loadConfig } from './config.js';
+import { DesktopController } from './desktop.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -130,6 +131,7 @@ async function serveStatic(req, res, distDir, pathname) {
 export function createAvatarServer({ kernel, distDir = path.join(ROOT, 'dist') } = {}) {
   if (!kernel) throw new Error('createAvatarServer needs a kernel');
   const audioHandler = createAudioKernelHandler(kernel);
+  const desktop = new DesktopController(kernel);
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -137,6 +139,26 @@ export function createAvatarServer({ kernel, distDir = path.join(ROOT, 'dist') }
     const isApi = pathname.startsWith('/api/');
 
     try {
+      // Unlike the public renderer API this route can create an OS window.
+      // Only a local non-browser controller may call it. Never trust Host as
+      // the navigation target, and do not opt it into the renderer's CORS.
+      if (pathname === '/api/display') {
+        const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+        if (!local || req.headers.origin || req.headers['x-avatar-control'] !== '1') {
+          throw new HttpError(403, '仅允许本机控制端切换显示模式');
+        }
+        if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+        const { mode } = await readJson(req, 1024);
+        if (!['web', 'desktop'].includes(mode)) throw new HttpError(400, 'mode must be web or desktop');
+        await desktop.select(mode, server.address());
+        // A renderer can still be connected after a leave command. Choosing
+        // its mode again should bring it back, not merely report readiness.
+        if (kernel.primaryClientId && !kernel.presentation.visible && !kernel.inflight.size) {
+          await kernel.command({ type: 'enter' });
+        }
+        json(res, 200, { ok: true, ...kernel.displayStatus() });
+        return;
+      }
       if (req.method === 'OPTIONS') {
         setCors(res);
         res.writeHead(204);
@@ -227,6 +249,8 @@ export function createAvatarServer({ kernel, distDir = path.join(ROOT, 'dist') }
   });
 
   server.kernel = kernel;
+  server.desktop = desktop;
+  server.on('close', () => desktop.stop());
   return server;
 }
 
@@ -275,11 +299,20 @@ if (isEntrypoint) {
     const { server } = await startAvatarServer({ host, port });
     console.log(`Avatar kernel -> http://${host}:${port}`);
     const shutdown = () => {
+      server.desktop.stop();
       server.close(() => process.exit(0));
       setTimeout(() => process.exit(0), 1500).unref?.();
     };
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
+    if (process.argv.includes('--desktop')) {
+      try {
+        await server.desktop.select('desktop', server.address());
+      } catch (error) {
+        server.close();
+        throw error;
+      }
+    }
   } catch (error) {
     console.error(`[avatar] failed to start: ${error.message}`);
     process.exitCode = 1;

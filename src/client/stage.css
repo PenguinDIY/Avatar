@@ -188,3 +188,36 @@ body.mode-standalone {
     height: min(78vh, 560px);
   }
 }
+
+/* The host normally ignores all clicks. The tray can temporarily enable drag. */
+.mode-desktop {
+  -webkit-app-region: drag;
+}
+
+.mode-desktop .stage {
+  width: 100%;
+  height: calc(100% - 86px);
+}
+
+.mode-desktop .speech-bubble {
+  display: block;
+  max-width: calc(100vw - 32px);
+  top: -76px;
+  right: 16px;
+  padding: 9px 14px;
+}
+
+.desktop-active .stage {
+  opacity: 0;
+}
+
+.mode-standalone.desktop-active::before {
+  content: '形象正在桌面显示 · 在 SoulMate 中切回 Web 即可恢复';
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #e2e8f0;
+  padding: 24px;
+  text-align: center;
+}

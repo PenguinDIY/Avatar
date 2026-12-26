@@ -1,6 +1,6 @@
 # Avatar
 
-SoulMate 的**浏览器虚拟形象**内核：用 [Live2D Cubism](https://www.live2d.com/) Web SDK 在页面里渲染 Live2D 模型，同时暴露一套 HTTP + SSE 控制 API，供 SoulMate 等编排层驱动「探出头 → 进入界面 → 说话/做动作 → 告别 → 走出」。
+SoulMate 的 **Web / 桌面虚拟形象**内核：用 [Live2D Cubism](https://www.live2d.com/) Web SDK 在页面里渲染 Live2D 模型，同时暴露一套 HTTP + SSE 控制 API，供 SoulMate 等编排层驱动「探出头 → 进入界面 → 说话/做动作 → 告别 → 走出」。
 
 内核（Node.js）只做状态机、命令队列和把指令通过 SSE 交给浏览器；**不播放音频、不渲染画面**。浏览器页面负责加载模型、播放 WAV、嘴巴开合（口型同步）、显示气泡和执行表情/动作。
 
@@ -19,6 +19,20 @@ pnpm start            # 等价于 node src/server.js，默认 127.0.0.1:50030
 开发模式 `pnpm dev` 会启动 Vite（5173），并把 `/api` 代理到 50030 的内核。
 
 常用参数 / 环境变量：`--host`、`--port`（或 `AVATAR_HOST` / `AVATAR_PORT`，默认 `127.0.0.1:50030`）、`--config`（或 `AVATAR_CONFIG`，默认仓库根 `avatar.config.json`）。
+
+## 桌面悬浮窗（Windows）
+
+安装桌面依赖建议使用 Node.js 22.12+ 和 pnpm。Web 服务仍可独立运行，不需要 Electron。
+
+```powershell
+pnpm install
+pnpm desktop:install   # 首次或升级 Electron 后下载运行时
+pnpm desktop           # 同时启动内核与桌面窗口，替代 pnpm start
+```
+
+已有内核占用端口时，不要再运行 `pnpm desktop`。直接在 SoulMate 的「模块管理 → Avatar → 形象显示模式」选择 **桌面悬浮窗** 或 **Web 网页**。更新代码后需重启旧版内核及 SoulMate，并刷新已打开的旧页面。窗口默认置顶、不抢焦点、鼠标完全穿透。右键系统托盘的 A 图标，勾选「允许拖动」即可移动窗口，移动后取消勾选恢复穿透；位置按服务端口记忆。可从托盘移回右下角或退出桌面模式，退出窗口不停止 Node 服务。
+
+桌面端使用同一套 WebGL 渲染、动作和音频逻辑。模型就绪后才切换，已连接的网页会暂停渲染并隐藏形象，切回 Web 时恢复。若没有已打开的网页，SoulMate 会请求系统浏览器打开。正在执行指令时请等待完成再切换。若依赖缺失或模型加载失败，原网页仍可用。
 
 ## 配置
 
@@ -40,13 +54,14 @@ pnpm start            # 等价于 node src/server.js，默认 127.0.0.1:50030
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 健康检查；返回 `clients`、`ready_clients`、`phase`、`visible` 等 |
+| GET | `/api/health` | 健康检查；`ready_clients` 只统计当前模式可用的显示端，另有 `display_mode`、`web_ready`（数量）、`desktop_ready`（布尔值）、`phase`、`visible` |
+| POST | `/api/display` | 本机回环控制端专用，要求 `X-Avatar-Control: 1` 且无 Origin；请求 `{"mode":"web"}` 或 `{"mode":"desktop"}`，返回显示模式和就绪状态。忙碌时返回 409 |
 | GET | `/api/state` | 展示状态、主客户端、队列/在途命令数量、`capabilities` 和待发命令 |
 | GET | `/api/capabilities` | 供编排层构建提示词的模型/动作能力（`actions`、`defaultExpression`、`speechBubble`） |
 | GET | `/api/config` | 当前配置 |
 | GET | `/api/stream?client=<id>` | SSE；事件 `hello`（连接）、`command`（下发指令）、`state`（状态变化），每 15 秒心跳 |
 | POST | `/api/command` | 入队一条指令；`?wait=1&timeout=<ms>` 时等到浏览器 `ack` 或超时 |
-| POST | `/api/ready` | 渲染页模型加载完成并声明可接收指令：`{client, mode: "embed"|"standalone", phase, visible}` |
+| POST | `/api/ready` | 渲染页模型加载完成并声明可接收指令：`{client, mode: "embed"|"standalone"|"desktop", phase, visible}` |
 | POST | `/api/report` | 渲染页报告相位/可见性变化 |
 | POST | `/api/ack` | 渲染页确认指令完成/失败：`{client, id, ok, error, phase, visible}` |
 | GET | `/api/audio/<id>.wav` | 取出随 `speak` 指令上传的 WAV 音频 |
@@ -72,13 +87,13 @@ pnpm start            # 等价于 node src/server.js，默认 127.0.0.1:50030
 - `speak` 播放 WAV（`muted: true` 时静音，仅用来驱动口型），期间按音频 RMS 驱动 Live2D 口型，同时执行随指令附带的表情/动作；`speech.bubble` 为真时显示气泡字幕。
 - `leave` 在说话阶段先执行告别动作并播放告别文本，再滑出页面并置为 `hidden`。
 - `?embed=1` 时页面透明、无调试面板、点击穿透，供外部页面内嵌；默认是独立模式，右下角有调试按钮（探出头 / 挥手 / 退场）。SoulMate 面板不再使用内嵌模式。
-- 有多个渲染页时优先选用 `embed` 模式的页面作为主展示端。
+- 桌面模式只向受管桌面窗口发送指令；Web 模式有多个渲染页时优先选用 `embed` 页面。
 
 ## 与 SoulMate 集成
 
 SoulMate 的 `avatar` 模块默认指向 `http://127.0.0.1:50030`：
 
-- SoulMate 面板不内嵌 Avatar；需要查看虚拟形象时，在独立浏览器页面（默认 `http://127.0.0.1:50030`）打开渲染页。没有渲染页时指令会在队列里等待/过期，SoulMate 的启动/退出条件播报会直接回退到主机播放。
+- SoulMate 面板不内嵌 Avatar；保存的 `modules.avatar.display_mode` 默认为 `web`。`--open` 启动时按偏好打开网页或桌面窗口。没有就绪显示端时按原有语音策略回退。
 - 启动服务时，若独立渲染页已就绪，SoulMate 下发 `enter`，等待进入动画确认后再发送 `speak`（携带启动条件语句的音频和文本）。
 - 退出服务时，若独立渲染页已就绪，SoulMate 下发 `leave`，等待告别与走出动画确认（`ack`）后才继续关闭。
 - 对话时 SoulMate 把 `/api/capabilities` 里的动作列表和 TTS 音色传给 Animus；Animus 回复中的 `<avatar>` 控制块会被剥离并解析成 `speech`（含可选 `voice`/`speed`）与 `actions`，再随 `speak` 指令调用这里的 `/api/command`。
@@ -101,7 +116,7 @@ third_party/live2d/    # Live2D 各组件的许可证文本
 ## 测试
 
 ```powershell
-pnpm test             # node --test，9 项
+pnpm test             # node --test，包含桌面切换、失败回退与控制接口测试
 ```
 
 覆盖指令校验与排队、离线重投递、`enter` 的 `force`、WAV 校验、HTTP 接口、SSE 下发与 `wait` 确认、音频存取。
